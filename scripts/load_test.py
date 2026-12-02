@@ -22,8 +22,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from precisionpulse.data.simulator import simulate_bosch_cnc_waveforms  # noqa: E402
-from precisionpulse.models.inference import PrecisionPulseInference  # noqa: E402
+from precisionpulse.data.simulator import simulate_bosch_cnc_waveforms
+from precisionpulse.models.inference import PrecisionPulseInference
 
 
 def run_load_test(target: str = "local", total_requests: int = 100, workers: int = 4) -> dict:

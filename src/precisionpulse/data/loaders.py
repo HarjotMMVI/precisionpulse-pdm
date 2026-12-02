@@ -77,7 +77,7 @@ def load_nasa_milling_mat(mat_path: str | Path, fs: float = 250.0) -> DatasetBun
         groups=np.asarray(groups, dtype=np.int64),
         task="regression_vb_mm",
         source_name="NASA / UC Berkeley Milling Wear (Matsuura MC-510V)",
-        metadata={"n_runs": len(df), "n_cases": int(len(set(groups))), "fs_hz": fs},
+        metadata={"n_runs": len(df), "n_cases": len(set(groups)), "fs_hz": fs},
     )
 
 

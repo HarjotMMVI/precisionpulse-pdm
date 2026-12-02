@@ -1,7 +1,7 @@
 """Pydantic request and response schemas for the PrecisionPulse PdM FastAPI service."""
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -12,20 +12,20 @@ class VmcPredictRequest(BaseModel):
     feed_mm_rev: float = Field(default=0.5, gt=0.0)
     material_code: int = Field(default=1, ge=1, le=2, description="1=Cast Iron, 2=Steel")
     sampling_rate_hz: float = Field(default=250.0, gt=0.0)
-    channels: Dict[str, List[float]]
+    channels: dict[str, list[float]]
 
 
 class CncAnomalyRequest(BaseModel):
     machine_id: str = Field(default="CNC-BOSCH-M01")
     operation_id: int = Field(default=3, ge=0, le=14)
     sampling_rate_hz: float = Field(default=2000.0, gt=0.0)
-    channels: Dict[str, List[float]]
+    channels: dict[str, list[float]]
 
 
 class SpindleUnsupervisedRequest(BaseModel):
     machine_id: str = Field(default="SPINDLE-GRIND-01")
     sampling_rate_hz: float = Field(default=12000.0, gt=0.0)
-    channels: Dict[str, List[float]]
+    channels: dict[str, list[float]]
 
 
 class EdgeIngestRequest(BaseModel):
@@ -34,31 +34,31 @@ class EdgeIngestRequest(BaseModel):
     machine_id: str = Field(default="CNC-BOSCH-M01")
     sampling_rate_hz: float = Field(default=500.0, gt=0.0)
     operation_id: int = Field(default=3, ge=0, le=14)
-    channels: Dict[str, List[float]]
+    channels: dict[str, list[float]]
 
 
 class DriftCheckRequest(BaseModel):
     asset_class: str = Field(default="vmc_milling")
-    current_records: List[Dict[str, float]]
+    current_records: list[dict[str, float]]
 
 
 class HealthResponse(BaseModel):
     status: str
     version: str
     fleet_count: int
-    artifacts_ready: Dict[str, bool]
+    artifacts_ready: dict[str, bool]
 
 
 class GenericPredictionResponse(BaseModel):
     machine_id: str
     asset_class: str
     alert_id: int
-    result: Dict[str, Any]
+    result: dict[str, Any]
 
 
 class EdgeIngestResponse(BaseModel):
     machine_id: str
     asset_class: str
     alert_id: int
-    result: Dict[str, Any]
-    streaming_window: Dict[str, Any]
+    result: dict[str, Any]
+    streaming_window: dict[str, Any]

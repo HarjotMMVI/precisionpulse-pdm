@@ -12,7 +12,10 @@ from precisionpulse.api.main import (
 )
 from precisionpulse.api.schemas import EdgeIngestRequest
 from precisionpulse.data.simulator import simulate_bosch_cnc_waveforms
-from precisionpulse.streaming.pipeline import SlidingWindowFeatureStore, verify_online_offline_parity
+from precisionpulse.streaming.pipeline import (
+    SlidingWindowFeatureStore,
+    verify_online_offline_parity,
+)
 
 
 class TestV2EliteUpgrades(unittest.TestCase):

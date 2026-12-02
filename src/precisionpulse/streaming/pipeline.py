@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict, deque
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -124,8 +125,7 @@ def verify_online_offline_parity(
     for k, v_off in offline_feats.items():
         v_on = online_feats[k]
         diff = abs(float(v_off) - float(v_on))
-        if diff > max_diff:
-            max_diff = diff
+        max_diff = max(max_diff, diff)
         if diff > atol:
             mismatches.append(k)
 

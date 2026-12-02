@@ -18,9 +18,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from precisionpulse.config import ARTIFACTS_DIR  # noqa: E402
-from precisionpulse.data.simulator import build_demo_bosch_dataset, build_demo_vmc_dataset  # noqa: E402
-from precisionpulse.models.cost_threshold import optimize_cost_threshold  # noqa: E402
+from precisionpulse.config import ARTIFACTS_DIR
+from precisionpulse.data.simulator import build_demo_bosch_dataset, build_demo_vmc_dataset
+from precisionpulse.models.cost_threshold import optimize_cost_threshold
 
 
 def run_ablation() -> dict:

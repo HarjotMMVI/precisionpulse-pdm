@@ -5,7 +5,11 @@ import unittest
 
 import numpy as np
 
-from precisionpulse.features.dsp import compute_fft_spectrum, extract_channel_features, extract_multichannel_features
+from precisionpulse.features.dsp import (
+    compute_fft_spectrum,
+    extract_channel_features,
+    extract_multichannel_features,
+)
 
 
 class TestDSPFeatures(unittest.TestCase):
