@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrecisionPulse — Industrial Telemetry & PdM Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-0: #090d12;
+      --bg-1: #0f151d;
+      --bg-2: #151e29;
+      --bg-3: #1b2635;
+      --border: #223042;
+      --border-strong: #2f4259;
+      --text-0: #eef2f7;
+      --text-1: #9fb0c4;
+      --text-2: #64768c;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.12);
+      --ok: #22c55e;
+      --ok-dim: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.14);
+      --crit: #ef4444;
+      --crit-dim: rgba(239, 68, 68, 0.16);
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-0);
+      color: var(--text-0);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      grid-template-columns: 244px 1fr;
+      grid-template-rows: 52px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Top Header */
+    header {
+      grid-column: 1 / -1;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-size: 14px;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .brand-sub {
+      color: var(--text-2);
+      font-weight: 500;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-1);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 3px var(--ok-dim);
+    }
+    .btn {
+      background: var(--bg-2);
+      color: var(--text-0);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--bg-3); border-color: var(--accent); }
+    .btn-primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+    .btn-primary:hover { background: #0369a1; }
+    .btn.active {
+      background: var(--ok-dim);
+      border-color: var(--ok);
+      color: var(--ok);
+    }
+
+    /* Left Navigation Rail */
+    aside {
+      background: var(--bg-1);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .rail-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-2);
+      padding: 0 8px 6px;
+    }
+    .nav-list { display: flex; flex-direction: column; gap: 3px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: var(--text-1);
+      cursor: pointer;
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+    .nav-item:hover { background: var(--bg-2); color: var(--text-0); }
+    .nav-item.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+    .asset-card {
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      cursor: pointer;
+      margin-bottom: 6px;
+      transition: border-color 0.15s;
+    }
+    .asset-card:hover { border-color: var(--border-strong); }
+    .asset-card.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.06); }
+    .asset-id { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--text-0); }
+    .asset-meta { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+
+    /* Main Workspace */
+    main {
+      padding: 20px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .view { display: none; flex-direction: column; gap: 16px; }
+    .view.active { display: flex; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11px; color: var(--text-2); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 600;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub { font-family: var(--mono); font-size: 11px; color: var(--text-2); margin-top: 4px; }
+    .status-HEALTHY { color: var(--ok); }
+    .status-WARNING { color: var(--warn); }
+    .status-CRITICAL { color: var(--crit); }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .banner.HEALTHY { background: var(--ok-dim); border-color: rgba(34, 197, 94, 0.35); color: #bbf7d0; }
+    .banner.WARNING { background: var(--warn-dim); border-color: rgba(245, 158, 11, 0.35); color: #fde68a; }
+    .banner.CRITICAL { background: var(--crit-dim); border-color: rgba(239, 68, 68, 0.45); color: #fecaca; }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 12.5px; font-weight: 600; color: var(--text-0); }
+    .card-tag { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+    canvas {
+      width: 100%;
+      height: 240px;
+      display: block;
+      background: #070a0f;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    /* Controls Strip */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 5px; min-width: 170px; }
+    .ctrl label { font-size: 11px; color: var(--text-1); display: flex; justify-content: space-between; font-family: var(--mono); }
+    input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+    select, input[type="number"] {
+      background: var(--bg-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text-0);
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    /* Tables & Drivers */
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-2); font-weight: 600; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.04em; }
+    td { color: var(--text-0); font-variant-numeric: tabular-nums; }
+    .bar-track { height: 6px; background: var(--bg-3); border-radius: 3px; overflow: hidden; width: 120px; }
+    .bar-fill { height: 100%; background: var(--accent); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .badge-HEALTHY { background: var(--ok-dim); color: var(--ok); }
+    .badge-WARNING { background: var(--warn-dim); color: var(--warn); }
+    .badge-CRITICAL { background: var(--crit-dim); color: var(--crit); }
+
+    pre {
+      background: #070a0f;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      overflow-x: auto;
+    }
+    @media (max-width: 1024px) {
+      body { grid-template-columns: 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); }
+      .kpi-grid, .charts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">PP</div>
+      <span>PrecisionPulse PdM</span>
+      <span class="brand-sub">v3.0 · SCADA CONSOLE</span>
+    </div>
+    <div class="top-actions">
+      <span class="pill"><span class="dot" id="apiDot"></span><span id="apiStatus">API CONNECTED</span></span>
+      <button class="btn" id="btnStream">Auto-Stream: OFF</button>
+      <button class="btn btn-primary" id="btnSnapshot">Log Snapshot to SQLite</button>
+      <a class="btn" href="/docs" target="_blank" style="text-decoration:none;">Swagger API</a>
+    </div>
+  </header>
+
+  <aside>
+    <div>
+      <div class="rail-label">Workspace</div>
+      <div class="nav-list">
+        <div class="nav-item active" data-view="live"><span>Live Telemetry</span><span class="card-tag">FFT</span></div>
+        <div class="nav-item" data-view="streaming"><span>Edge IoT & Stream</span><span class="card-tag">1m/15m</span></div>
+        <div class="nav-item" data-view="benchmarks"><span>Models & ONNX Ops</span><span class="card-tag">CV</span></div>
+        <div class="nav-item" data-view="roi"><span>Cost-Aware ROI</span><span class="card-tag">INR</span></div>
+        <div class="nav-item" data-view="audit"><span>SQLite Audit Ledger</span><span class="card-tag">DB</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="rail-label">Shop-Floor Fleet</div>
+      <div id="fleetList"></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- VIEW 1: LIVE TELEMETRY -->
+    <section class="view active" id="view-live">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title" id="machineTitle">Loading asset...</span>
+          <span class="card-tag" id="machineDataset">—</span>
+        </div>
+        <div class="controls-row" id="scenarioControls"></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Asset Health</div>
+          <div class="kpi-val" id="kpiHealth">—</div>
+          <div class="kpi-sub" id="kpiSource">model: —</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label" id="kpiPrimaryLabel">Primary Metric</div>
+          <div class="kpi-val" id="kpiPrimaryVal">—</div>
+          <div class="kpi-sub" id="kpiPrimarySub">—</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label" id="kpiSecondaryLabel">Secondary Metric</div>
+          <div class="kpi-val" id="kpiSecondaryVal">—</div>
+          <div class="kpi-sub" id="kpiSecondarySub">—</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">DSP + Inference Latency</div>
+          <div class="kpi-val" id="kpiLatency">—</div>
+          <div class="kpi-sub" id="kpiParity">Parity: checking...</div>
+        </div>
+      </div>
+
+      <div class="banner HEALTHY" id="alertBanner">
+        <span id="alertText">Waiting for telemetry packet...</span>
+        <span class="card-tag" id="alertMeta">—</span>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title" id="waveTitle">Time-Domain Oscilloscope</span>
+            <span class="card-tag" id="waveStats">—</span>
+          </div>
+          <canvas id="waveCanvas" width="700" height="240"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title" id="fftTitle">One-Sided FFT Spectrum</span>
+            <span class="card-tag" id="fftPeak">—</span>
+          </div>
+          <canvas id="fftCanvas" width="700" height="240"></canvas>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Top Model Feature Drivers</span>
+            <span class="card-tag">DSP Attribution</span>
+          </div>
+          <table>
+            <thead><tr><th>Feature</th><th>Value</th><th>Weight</th><th>Impact</th></tr></thead>
+            <tbody id="driversBody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Extracted DSP Signal Summary</span>
+            <span class="card-tag">Real-Time</span>
+          </div>
+          <pre id="dspJson">{}</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: EDGE IOT & STREAMING -->
+    <section class="view" id="view-streaming">
+      <div class="kpi-grid">
+        <div class="card"><div class="kpi-label">1m / 15m Events</div><div class="kpi-val" id="stEvents">0 / 0</div><div class="kpi-sub">Ring buffer window</div></div>
+        <div class="card"><div class="kpi-label">1m Rolling RMS</div><div class="kpi-val" id="stRms">0.000</div><div class="kpi-sub">Short-term energy</div></div>
+        <div class="card"><div class="kpi-label">RMS Velocity (1m/15m)</div><div class="kpi-val" id="stVel">1.00x</div><div class="kpi-sub">&gt;1.5x signals sudden spike</div></div>
+        <div class="card"><div class="kpi-label">1m Critical Burst Rate</div><div class="kpi-val" id="stCrit">0%</div><div class="kpi-sub">Rolling alert density</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Hardware Edge Node Ingestion (ESP32 + MPU6050)</span>
+          <span class="card-tag">POST /v1/ingest/edge</span>
+        </div>
+        <p style="color:var(--text-1);margin-bottom:10px;">
+          Flash <code>edge/esp32_mpu6050/esp32_mpu6050.ino</code> (~INR 1,500 BOM) or run <code>edge/mqtt_ingestor.py</code> to stream live 500 Hz tri-axial accelerometer packets straight into this console and SQLite ledger.
+        </p>
+        <pre id="parityJson">{}</pre>
+      </div>
+    </section>
+
+    <!-- VIEW 3: BENCHMARKS & ONNX -->
+    <section class="view" id="view-benchmarks">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Leakage-Free GroupKFold Training Benchmarks</span>
+          <span class="card-tag">artifacts/training_report.json</span>
+        </div>
+        <pre id="trainReportJson">Loading...</pre>
+      </div>
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">ONNX Runtime CPU Speedup Benchmark</span>
+            <span class="card-tag">artifacts/onnx_benchmark.json</span>
+          </div>
+          <pre id="onnxReportJson">Loading...</pre>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Feature & Cost-Threshold Ablation Study</span>
+            <span class="card-tag">artifacts/ablation_report.json</span>
+          </div>
+          <pre id="ablationReportJson">Loading...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: COST ROI -->
+    <section class="view" id="view-roi">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Shop-Floor Maintenance Economics Simulator</span>
+          <span class="card-tag">Cost-Sensitive Thresholding</span>
+        </div>
+        <div class="controls-row">
+          <div class="ctrl"><label>Unplanned Downtime (INR)</label><input type="number" id="roiDown" value="65000" step="5000" /></div>
+          <div class="ctrl"><label>Preventive Swap Cost (INR)</label><input type="number" id="roiSwap" value="4500" step="500" /></div>
+          <div class="ctrl"><label>CNC / VMC Fleet Size</label><input type="number" id="roiFleet" value="10" min="1" max="100" /></div>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="card"><div class="kpi-label">Miss / False-Alarm Ratio</div><div class="kpi-val" id="roiRatio">14.4x</div><div class="kpi-sub">Drives optimal cutoff &lt; 0.5</div></div>
+        <div class="card"><div class="kpi-label">Est. Monthly Plant Savings</div><div class="kpi-val status-HEALTHY" id="roiMonthly">—</div><div class="kpi-sub">1.2 prevented failures / asset</div></div>
+        <div class="card"><div class="kpi-label">Est. Annualized Savings</div><div class="kpi-val status-HEALTHY" id="roiAnnual">—</div><div class="kpi-sub">Net after false-alarm swaps</div></div>
+        <div class="card"><div class="kpi-label">Recommended Policy</div><div class="kpi-val" style="font-size:15px;">Recall-Biased</div><div class="kpi-sub">Minimize total INR cost</div></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: AUDIT LEDGER -->
+    <section class="view" id="view-audit">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Persistent SQLite Telemetry & Alert Audit Ledger</span>
+          <button class="btn" id="btnRefreshAlerts">Refresh</button>
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>UTC Timestamp</th><th>Machine</th><th>Severity</th><th>Score</th><th>Summary</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      fleet: [],
+      selected: null,
+      streaming: false,
+      timer: null,
+      params: { wear_vb_mm: 0.22, doc_mm: 1.5, feed_mm_rev: 0.5, material_code: 1, operation_id: 3, anomalous: false, faulty: false }
+    };
+
+    function drawPlot(canvasId, xs, ys, color, fillAlpha, xLabel) {
+      const c = document.getElementById(canvasId);
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      const pad = { l: 44, r: 14, t: 14, b: 26 };
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle gridlines
+      ctx.strokeStyle = '#1b2635';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.t + (H - pad.t - pad.b) * (i / 4);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+      }
+      if (!xs || !xs.length) return;
+
+      const xMin = xs[0], xMax = xs[xs.length - 1] || 1;
+      let yMin = Math.min(...ys), yMax = Math.max(...ys);
+      if (Math.abs(yMax - yMin) < 1e-6) { yMin -= 1; yMax += 1; }
+      const yPad = (yMax - yMin) * 0.08;
+      yMin -= yPad; yMax += yPad;
+
+      const mapX = x => pad.l + ((x - xMin) / (xMax - xMin || 1)) * (W - pad.l - pad.r);
+      const mapY = y => H - pad.b - ((y - yMin) / (yMax - yMin || 1)) * (H - pad.t - pad.b);
+
+      // Axis labels
+      ctx.fillStyle = '#64768c';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText(yMax.toFixed(2), 4, pad.t + 8);
+      ctx.fillText(((yMax + yMin) / 2).toFixed(2), 4, (pad.t + H - pad.b) / 2 + 3);
+      ctx.fillText(yMin.toFixed(2), 4, H - pad.b);
+      ctx.fillText(`${xMin.toFixed(1)}`, pad.l, H - 8);
+      ctx.fillText(`${xMax.toFixed(1)} ${xLabel}`, W - 78, H - 8);
+
+      // Trace
+      ctx.beginPath();
+      for (let i = 0; i < xs.length; i++) {
+        const px = mapX(xs[i]), py = mapY(ys[i]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      if (fillAlpha > 0) {
+        ctx.lineTo(mapX(xs[xs.length - 1]), H - pad.b);
+        ctx.lineTo(mapX(xs[0]), H - pad.b);
+        ctx.closePath();
+        ctx.fillStyle = color.replace('1)', `${fillAlpha})`);
+        ctx.fill();
+      }
+    }
+
+    function renderScenarioControls() {
+      const box = document.getElementById('scenarioControls');
+      const m = state.selected;
+      if (!m) return;
+      document.getElementById('machineTitle').textContent = `${m.machine_id} — ${m.name}`;
+      document.getElementById('machineDataset').textContent = `${m.sampling_rate_hz} Hz · ${m.location}`;
+
+      if (m.asset_class === 'vmc_milling') {
+        box.innerHTML = `
+          <div class="ctrl">
+            <label><span>Flank Wear VB</span><span id="lblVb">${state.params.wear_vb_mm.toFixed(2)} mm</span></label>
+            <input type="range" min="0.02" max="0.68" step="0.02" value="${state.params.wear_vb_mm}" id="inVb" />
+          </div>
+          <div class="ctrl">
+            <label><span>Depth of Cut</span></label>
+            <select id="inDoc"><option value="0.75">0.75 mm</option><option value="1.5" selected>1.50 mm</option></select>
+          </div>
+          <div class="ctrl">
+            <label><span>Workpiece Material</span></label>
+            <select id="inMat"><option value="1">Cast Iron (1)</option><option value="2">Steel (2)</option></select>
+          </div>`;
+        document.getElementById('inVb').oninput = e => {
+          state.params.wear_vb_mm = parseFloat(e.target.value);
+          document.getElementById('lblVb').textContent = `${state.params.wear_vb_mm.toFixed(2)} mm`;
+          fetchTelemetry(false);
+        };
+        document.getElementById('inDoc').onchange = e => { state.params.doc_mm = parseFloat(e.target.value); fetchTelemetry(false); };
+        document.getElementById('inMat').onchange = e => { state.params.material_code = parseInt(e.target.value); fetchTelemetry(false); };
+      } else if (m.asset_class === 'cnc_4axis') {
+        box.innerHTML = `
+          <div class="ctrl">
+            <label><span>CNC Operation</span><span id="lblOp">OP${String(state.params.operation_id).padStart(2,'0')}</span></label>
+            <input type="range" min="0" max="14" step="1" value="${state.params.operation_id}" id="inOp" />
+          </div>
+          <div class="ctrl">
+            <label><span>Chatter / Chipping Fault</span></label>
+            <select id="inFault"><option value="0">Healthy Pass</option><option value="1">Inject Chatter Anomaly</option></select>
+          </div>`;
+        document.getElementById('inOp').oninput = e => {
+          state.params.operation_id = parseInt(e.target.value);
+          document.getElementById('lblOp').textContent = `OP${String(state.params.operation_id).padStart(2,'0')}`;
+          fetchTelemetry(false);
+        };
+        document.getElementById('inFault').onchange = e => { state.params.anomalous = e.target.value === '1'; fetchTelemetry(false); };
+      } else {
+        box.innerHTML = `
+          <div class="ctrl">
+            <label><span>Spindle Bearing Condition (Zero-Label IsolationForest)</span></label>
+            <select id="inSpindle"><option value="0">Healthy Baseline</option><option value="1">Inject Outer-Race Fault (BPFO)</option></select>
+          </div>`;
+        document.getElementById('inSpindle').onchange = e => { state.params.faulty = e.target.value === '1'; fetchTelemetry(false); };
+      }
+    }
+
+    async function fetchTelemetry(logSnapshot = false) {
+      if (!state.selected) return;
+      const body = {
+        machine_id: state.selected.machine_id,
+        log_to_db: logSnapshot,
+        ...state.params
+      };
+      const res = await fetch('/v1/simulate-and-score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const pred = data.prediction;
+      const sev = pred.severity;
+
+      const healthEl = document.getElementById('kpiHealth');
+      healthEl.textContent = sev;
+      healthEl.className = `kpi-val status-${sev}`;
+      document.getElementById('kpiSource').textContent = `model: ${pred.model_source}`;
+      document.getElementById('kpiLatency').textContent = `${pred.latency_ms.toFixed(1)} ms`;
+      document.getElementById('kpiParity').textContent = data.parity.parity_ok
+        ? `Parity OK (diff ${data.parity.max_abs_diff.toExponential(1)})`
+        : 'Parity Mismatch';
+
+      if (data.asset_class === 'vmc_milling') {
+        document.getElementById('kpiPrimaryLabel').textContent = 'Predicted Flank Wear (VB)';
+        document.getElementById('kpiPrimaryVal').textContent = `${pred.predicted_flank_wear_vb_mm.toFixed(3)} mm`;
+        document.getElementById('kpiPrimarySub').textContent = `ISO limit ${pred.wear_limit_vb_mm} mm`;
+        document.getElementById('kpiSecondaryLabel').textContent = 'Estimated RUL';
+        document.getElementById('kpiSecondaryVal').textContent = `${pred.estimated_rul_pct.toFixed(1)}%`;
+        document.getElementById('kpiSecondarySub').textContent = 'Remaining insert life';
+      } else if (data.asset_class === 'cnc_4axis') {
+        document.getElementById('kpiPrimaryLabel').textContent = 'Anomaly Probability';
+        document.getElementById('kpiPrimaryVal').textContent = `${(pred.anomaly_probability * 100).toFixed(1)}%`;
+        document.getElementById('kpiPrimarySub').textContent = `Cost-optimal cutoff ${(pred.cost_optimal_threshold * 100).toFixed(1)}%`;
+        document.getElementById('kpiSecondaryLabel').textContent = 'Classification';
+        document.getElementById('kpiSecondaryVal').textContent = pred.is_anomaly ? 'ANOMALY' : 'NOMINAL';
+        document.getElementById('kpiSecondarySub').textContent = `OP${String(state.params.operation_id).padStart(2,'0')}`;
+      } else {
+        document.getElementById('kpiPrimaryLabel').textContent = 'IsolationForest Score';
+        document.getElementById('kpiPrimaryVal').textContent = pred.anomaly_score.toFixed(3);
+        document.getElementById('kpiPrimarySub').textContent = `97th-pct cutoff ${pred.baseline_threshold.toFixed(3)}`;
+        document.getElementById('kpiSecondaryLabel').textContent = 'Zero-Label Status';
+        document.getElementById('kpiSecondaryVal').textContent = pred.is_anomaly ? 'OUTLIER' : 'IN-BASELINE';
+        document.getElementById('kpiSecondarySub').textContent = 'Trained on healthy runs only';
+      }
+
+      const banner = document.getElementById('alertBanner');
+      banner.className = `banner ${sev}`;
+      document.getElementById('alertText').textContent = data.summary;
+      document.getElementById('alertMeta').textContent = logSnapshot && data.alert_id ? `SQLite Event #${data.alert_id}` : `fs=${data.fs_hz} Hz`;
+
+      document.getElementById('waveTitle').textContent = `Time-Domain Oscilloscope (${data.primary_channel})`;
+      document.getElementById('fftTitle').textContent = `One-Sided FFT Spectrum (${data.primary_channel})`;
+      document.getElementById('fftPeak').textContent = `Peak: ${data.peak_freq_hz.toFixed(1)} Hz`;
+      document.getElementById('waveStats').textContent = `${data.t_axis.length} samples`;
+
+      drawPlot('waveCanvas', data.t_axis, data.waveform, 'rgba(56, 189, 248, 1)', 0, 's');
+      drawPlot('fftCanvas', data.fft_freqs, data.fft_amps, 'rgba(239, 68, 68, 1)', 0.18, 'Hz');
+
+      // Feature drivers
+      const tbody = document.getElementById('driversBody');
+      const drivers = pred.top_drivers || [];
+      if (drivers.length) {
+        const maxW = Math.max(...drivers.map(d => Math.abs(d.importance)), 1e-6);
+        tbody.innerHTML = drivers.map(d => `
+          <tr>
+            <td>${d.feature}</td>
+            <td>${d.value}</td>
+            <td>${d.importance}</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (Math.abs(d.importance)/maxW)*100)}%"></div></div></td>
+          </tr>`).join('');
+      } else {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-2);">Unsupervised / raw-waveform model active (${pred.model_source}).</td></tr>`;
+      }
+      document.getElementById('dspJson').textContent = JSON.stringify(pred.dsp_summary, null, 2);
+
+      // Update sliding window tab
+      const w = data.streaming_window;
+      document.getElementById('stEvents').textContent = `${w.events_1m} / ${w.events_15m}`;
+      document.getElementById('stRms').textContent = w.rms_mean_1m.toFixed(4);
+      document.getElementById('stVel').textContent = `${w.rms_velocity_ratio.toFixed(2)}x`;
+      document.getElementById('stCrit').textContent = `${(w.critical_rate_1m * 100).toFixed(0)}%`;
+      document.getElementById('parityJson').textContent = JSON.stringify({ streaming_window: w, parity: data.parity }, null, 2);
+
+      if (logSnapshot) loadAlerts();
+    }
+
+    async function loadReports() {
+      const fetchJson = async (url) => {
+        try { const r = await fetch(url); return r.ok ? await r.json() : { note: 'Run training/benchmark script to populate.' }; }
+        catch { return { note: 'Unavailable' }; }
+      };
+      document.getElementById('trainReportJson').textContent = JSON.stringify(await fetchJson('/v1/training-report'), null, 2);
+      document.getElementById('onnxReportJson').textContent = JSON.stringify(await fetchJson('/v1/onnx-report'), null, 2);
+      document.getElementById('ablationReportJson').textContent = JSON.stringify(await fetchJson('/v1/ablation-report'), null, 2);
+    }
+
+    async function loadAlerts() {
+      const r = await fetch('/v1/alerts?limit=40');
+      if (!r.ok) return;
+      const { alerts } = await r.json();
+      const body = document.getElementById('auditBody');
+      if (!alerts.length) {
+        body.innerHTML = '<tr><td colspan="6" style="color:var(--text-2);">No snapshots logged yet. Click "Log Snapshot to SQLite" in the top bar.</td></tr>';
+        return;
+      }
+      body.innerHTML = alerts.map(a => `
+        <tr>
+          <td>#${a.id}</td>
+          <td>${a.ts_utc.replace('T', ' ').slice(0, 19)}</td>
+          <td>${a.machine_id}</td>
+          <td><span class="badge badge-${a.severity}">${a.severity}</span></td>
+          <td>${Number(a.score).toFixed(4)}</td>
+          <td>${a.summary}</td>
+        </tr>`).join('');
+    }
+
+    function updateRoi() {
+      const down = Number(document.getElementById('roiDown').value) || 0;
+      const swap = Number(document.getElementById('roiSwap').value) || 1;
+      const n = Number(document.getElementById('roiFleet').value) || 1;
+      const monthly = n * 1.2 * (down - swap) - n * 0.4 * swap;
+      document.getElementById('roiRatio').textContent = `${(down / Math.max(swap, 1)).toFixed(1)}x`;
+      document.getElementById('roiMonthly').textContent = `INR ${Math.round(monthly).toLocaleString('en-IN')}`;
+      document.getElementById('roiAnnual').textContent = `INR ${Math.round(monthly * 12).toLocaleString('en-IN')}`;
+    }
+
+    async function init() {
+      const r = await fetch('/v1/fleet');
+      const { fleet } = await r.json();
+      state.fleet = fleet;
+      state.selected = fleet[0];
+
+      const list = document.getElementById('fleetList');
+      list.innerHTML = fleet.map((m, idx) => `
+        <div class="asset-card ${idx === 0 ? 'active' : ''}" data-id="${m.machine_id}">
+          <div class="asset-id">${m.machine_id}</div>
+          <div class="asset-meta">${m.asset_class} · ${m.sampling_rate_hz} Hz</div>
+        </div>`).join('');
+
+      list.querySelectorAll('.asset-card').forEach(el => {
+        el.onclick = () => {
+          list.querySelectorAll('.asset-card').forEach(x => x.classList.remove('active'));
+          el.classList.add('active');
+          state.selected = state.fleet.find(m => m.machine_id === el.dataset.id);
+          renderScenarioControls();
+          fetchTelemetry(false);
+        };
+      });
+
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.onclick = () => {
+          document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+          document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+          item.classList.add('active');
+          document.getElementById(`view-${item.dataset.view}`).classList.add('active');
+          if (item.dataset.view === 'benchmarks') loadReports();
+          if (item.dataset.view === 'audit') loadAlerts();
+        };
+      });
+
+      document.getElementById('btnSnapshot').onclick = () => fetchTelemetry(true);
+      document.getElementById('btnRefreshAlerts').onclick = loadAlerts;
+      document.getElementById('btnStream').onclick = (e) => {
+        state.streaming = !state.streaming;
+        e.target.textContent = state.streaming ? 'Auto-Stream: ON' : 'Auto-Stream: OFF';
+        e.target.classList.toggle('active', state.streaming);
+        if (state.streaming) {
+          state.timer = setInterval(() => fetchTelemetry(false), 1200);
+        } else {
+          clearInterval(state.timer);
+        }
+      };
+
+      ['roiDown', 'roiSwap', 'roiFleet'].forEach(id => document.getElementById(id).oninput = updateRoi);
+      updateRoi();
+      renderScenarioControls();
+      await fetchTelemetry(false);
+      loadAlerts();
+    }
+    init();
+  </script>
+</body>
+</html>

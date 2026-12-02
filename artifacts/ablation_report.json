@@ -1,0 +1,32 @@
+{
+  "vmc_feature_ablation": {
+    "time_domain_only": {
+      "n_features": 51,
+      "cv_rmse_mm": 0.0107
+    },
+    "full_dsp_time_plus_psd": {
+      "n_features": 87,
+      "cv_rmse_mm": 0.011
+    }
+  },
+  "cnc_feature_ablation": {
+    "time_domain_only": {
+      "n_features": 25,
+      "cv_pr_auc": 1.0
+    },
+    "full_dsp_time_plus_psd": {
+      "n_features": 43,
+      "cv_pr_auc": 1.0
+    }
+  },
+  "cost_threshold_ablation_inr": {
+    "optimal_threshold": 0.5,
+    "expected_cost_at_optimal": 0.0,
+    "expected_cost_at_default_0_5": 0.0,
+    "savings_vs_default": 0.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_positives": 0,
+    "false_negatives": 0
+  }
+}

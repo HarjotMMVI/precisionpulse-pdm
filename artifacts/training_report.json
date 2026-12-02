@@ -1,0 +1,82 @@
+{
+  "mode": "demo",
+  "models": {
+    "vmc_milling": {
+      "asset_class": "vmc_milling",
+      "source": "Physics-Grounded VMC Demo (Matsuura MC-510V Schema)",
+      "cv_strategy": "GroupKFold(n_splits=5) grouped by machining case",
+      "best_model": "Ridge",
+      "best_cv_rmse_mm": 0.0065,
+      "benchmark": [
+        {
+          "model": "Ridge",
+          "cv_rmse_mm": 0.0065,
+          "cv_mae_mm": 0.0053,
+          "cv_r2": 0.9988
+        },
+        {
+          "model": "RandomForest",
+          "cv_rmse_mm": 0.011,
+          "cv_mae_mm": 0.0068,
+          "cv_r2": 0.9967
+        },
+        {
+          "model": "ExtraTrees",
+          "cv_rmse_mm": 0.0088,
+          "cv_mae_mm": 0.005,
+          "cv_r2": 0.9979
+        },
+        {
+          "model": "LightGBM",
+          "cv_rmse_mm": 0.021,
+          "cv_mae_mm": 0.0136,
+          "cv_r2": 0.9881
+        }
+      ],
+      "n_features": 87
+    },
+    "cnc_4axis": {
+      "asset_class": "cnc_4axis",
+      "source": "Physics-Grounded Bosch 4-Axis CNC Demo (M01-M03 Schema)",
+      "cv_strategy": "StratifiedGroupKFold(n_splits=5) grouped by machine+operation",
+      "best_model": "RandomForest",
+      "best_cv_pr_auc": 1.0,
+      "cost_threshold": {
+        "optimal_threshold": 0.5,
+        "expected_cost_at_optimal": 0.0,
+        "expected_cost_at_default_0_5": 0.0,
+        "savings_vs_default": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "false_positives": 0,
+        "false_negatives": 0
+      },
+      "benchmark": [
+        {
+          "model": "RandomForest",
+          "cv_pr_auc": 1.0,
+          "cv_roc_auc": 1.0
+        },
+        {
+          "model": "GradientBoosting",
+          "cv_pr_auc": 1.0,
+          "cv_roc_auc": 1.0
+        },
+        {
+          "model": "LightGBM",
+          "cv_pr_auc": 1.0,
+          "cv_roc_auc": 1.0
+        }
+      ],
+      "n_features": 43
+    },
+    "rotating_spindle": {
+      "asset_class": "rotating_spindle",
+      "source": "Physics-Grounded Precision Spindle Bearing Demo (12 kHz Schema)",
+      "training_paradigm": "Unsupervised IsolationForest trained strictly on healthy baseline runs",
+      "eval_roc_auc": 1.0,
+      "anomaly_threshold": -0.0,
+      "n_features": 28
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "artifact": "bosch_cnc_model.joblib",
+  "n_features": 43,
+  "n_runs": 200,
+  "sklearn_latency_ms": {
+    "p50": 28.585,
+    "p95": 31.01,
+    "p99": 42.958
+  },
+  "onnx_exported": true,
+  "onnx_path": "artifacts\\bosch_cnc_model.onnx",
+  "onnx_latency_ms": {
+    "p50": 0.014,
+    "p95": 0.016,
+    "p99": 0.025
+  },
+  "p95_speedup_x": 1938.12,
+  "max_prediction_diff": 0.0
+}

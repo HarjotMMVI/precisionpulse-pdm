@@ -1,0 +1,46 @@
+fleet:
+  - machine_id: "VMC-MATSUURA-01"
+    name: "Matsuura MC-510V Vertical CNC (VMC)"
+    asset_class: "vmc_milling"
+    location: "Bay A - Precision Machining Cell"
+    sampling_rate_hz: 250
+    channels: ["smcAC", "smcDC", "vib_table", "vib_spindle", "AE_table", "AE_spindle"]
+    wear_limit_vb_mm: 0.45
+    dataset_source: "NASA / UC Berkeley Milling Wear (data.nasa.gov/dataset/milling-wear)"
+    economics:
+      unplanned_downtime_cost_inr: 45000
+      preventive_tool_swap_cost_inr: 3200
+
+  - machine_id: "CNC-BOSCH-M01"
+    name: "Bosch 4-Axis Horizontal CNC (M01)"
+    asset_class: "cnc_4axis"
+    location: "Bay B - Production Line 1"
+    sampling_rate_hz: 2000
+    channels: ["acc_x", "acc_y", "acc_z"]
+    operations: ["OP00", "OP01", "OP02", "OP03", "OP04", "OP05", "OP06", "OP07", "OP08", "OP09", "OP10", "OP11", "OP12", "OP13", "OP14"]
+    dataset_source: "Bosch CNC Machining Dataset (UCI ID 752 / github.com/boschresearch/CNC_Machining)"
+    economics:
+      unplanned_downtime_cost_inr: 65000
+      preventive_inspection_cost_inr: 4500
+
+  - machine_id: "CNC-BOSCH-M02"
+    name: "Bosch 4-Axis Horizontal CNC (M02)"
+    asset_class: "cnc_4axis"
+    location: "Bay B - Production Line 2"
+    sampling_rate_hz: 2000
+    channels: ["acc_x", "acc_y", "acc_z"]
+    dataset_source: "Bosch CNC Machining Dataset (UCI ID 752)"
+    economics:
+      unplanned_downtime_cost_inr: 65000
+      preventive_inspection_cost_inr: 4500
+
+  - machine_id: "SPINDLE-GRIND-01"
+    name: "High-Speed Precision Grinder / Bearing Spindle"
+    asset_class: "rotating_spindle"
+    location: "Bay C - Surface Finishing & Cylindrical Grinding"
+    sampling_rate_hz: 12000
+    channels: ["drive_end_acc", "fan_end_acc"]
+    dataset_source: "CWRU Bearing Data Center (engineering.case.edu/bearingdatacenter) / Zero-Label Unsupervised Mode"
+    economics:
+      unplanned_downtime_cost_inr: 52000
+      preventive_bearing_swap_cost_inr: 5800
