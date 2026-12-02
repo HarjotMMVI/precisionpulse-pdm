@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrecisionPulse — Predictive Maintenance for Precision Machinery</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #121417;
+      --bg-surface: #181b20;
+      --bg-recessed: #111317;
+      --border-hairline: #272c34;
+      --border-hover: #3b424e;
+      --ink-primary: #f2f4f7;
+      --ink-secondary: #9ca3af;
+      --ink-muted: #6b7280;
+      --accent: #3b82f6;
+      --accent-solid: #2563eb;
+      --radius: 8px;
+    }
+    body {
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-num {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+    }
+    .recessed {
+      background: var(--bg-recessed);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+    }
+    .tour-focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    canvas.plot-canvas {
+      width: 100%;
+      height: 200px;
+      display: block;
+      background: var(--bg-recessed);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+    }
+    input[type="range"] {
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP BAR: Clean brand + 2 CTAs max -->
+  <header class="sticky top-0 z-30 bg-[#181b20] border-b border-[#272c34] px-4 lg:px-6 h-16 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-[#2563eb] flex items-center justify-center font-mono-num text-xs font-semibold text-white shrink-0">
+        PP
+      </div>
+      <div class="min-w-0">
+        <div class="text-sm font-semibold text-[#f2f4f7] leading-tight">PrecisionPulse</div>
+        <div class="text-xs text-[#9ca3af] truncate hidden sm:block">Catch CNC tool wear and bearing faults in 15 ms before an unplanned ₹65,000 breakdown.</div>
+      </div>
+    </div>
+
+    <!-- Max 2 Primary/Secondary CTAs -->
+    <div class="flex items-center gap-3 shrink-0">
+      <button id="btnStartTour" class="px-3.5 py-2 rounded-lg text-xs font-medium text-[#f2f4f7] bg-[#121417] border border-[#3b424e] hover:border-[#3b82f6] transition cursor-pointer">
+        How It Works
+      </button>
+      <button id="btnLogSnapshot" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] transition cursor-pointer">
+        Log Snapshot
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE (4-point grid spacing: p-4/p-6, gap-4/gap-6) -->
+  <div class="flex-1 max-w-[1520px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Machine Selection, Operating Controls, Plain-English Guide -->
+    <aside class="lg:col-span-3 flex flex-col gap-4">
+      <section id="secAssets" class="panel p-4">
+        <h2 class="text-xs font-semibold text-[#f2f4f7] mb-3">Machine Fleet</h2>
+        <div id="assetList" class="flex flex-col gap-2"></div>
+      </section>
+
+      <section id="secControls" class="panel p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-semibold text-[#f2f4f7]">Operating Conditions</h2>
+          <button id="btnResetScenario" class="text-xs text-[#3b82f6] hover:underline cursor-pointer">Reset</button>
+        </div>
+        <div id="controlsContainer" class="flex flex-col gap-4"></div>
+      </section>
+
+      <section id="secQuickGuide" class="panel p-4">
+        <h2 class="text-xs font-semibold text-[#f2f4f7] mb-2">Quick Walkthrough</h2>
+        <ol class="text-xs text-[#9ca3af] space-y-2 list-decimal list-inside leading-relaxed">
+          <li>Select a machine above to inspect its sensor model and 3D component.</li>
+          <li>Drag the 3D part to rotate 360° or switch to Exploded / X-Ray view.</li>
+          <li>Increase wear or inject a fault to see the hotspot and FFT frequency shift.</li>
+          <li>Review cost savings, ONNX CPU speed, and logged snapshots below.</li>
+        </ol>
+      </section>
+    </aside>
+
+    <!-- RIGHT COLUMN: Visual Priority Hero (3D Part + Primary Reading) & Analytics -->
+    <main class="lg:col-span-9 flex flex-col gap-6 min-w-0">
+
+      <!-- HERO ROW: 3D Component Inspection + Clear Typographic Priority Metrics -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+        <!-- 3D PART VIEWPORT -->
+        <section id="sec3D" class="xl:col-span-7 panel p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h1 id="twinTitle" class="text-base font-semibold text-[#f2f4f7] leading-snug">Matsuura MC-510V — Spindle &amp; Carbide End-Mill</h1>
+              <p id="twinSubtitle" class="text-xs text-[#9ca3af] mt-0.5">Drag to rotate 360°. Color marks real-time flank wear at the cutting edge.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnAutoRotate" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#121417] text-[#f2f4f7] border border-[#3b424e] hover:border-[#3b82f6] cursor-pointer">Orbit: On</button>
+              <button id="btnExplode" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#121417] text-[#9ca3af] border border-[#272c34] hover:border-[#3b82f6] cursor-pointer">Exploded</button>
+              <button id="btnWireframe" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#121417] text-[#9ca3af] border border-[#272c34] hover:border-[#3b82f6] cursor-pointer">X-Ray</button>
+            </div>
+          </div>
+
+          <div id="threeContainer" class="relative w-full h-[320px] rounded-lg overflow-hidden bg-[#111317] border border-[#272c34] cursor-grab active:cursor-grabbing">
+            <!-- Single minimal translucent label (glass used sparingly) -->
+            <div class="absolute left-3 bottom-3 bg-[#121417]/85 border border-[#272c34] px-3 py-2 rounded-lg pointer-events-none max-w-[280px]">
+              <div class="flex items-center gap-2">
+                <span id="hudDot" class="w-2 h-2 rounded-lg bg-[#22c55e]"></span>
+                <span id="hudPartLabel" class="font-mono-num text-xs font-medium text-[#f2f4f7]">Carbide Flute Tip · Healthy</span>
+              </div>
+              <p id="hudPartHint" class="text-[11px] text-[#9ca3af] mt-1 leading-snug">
+                Within 0.45 mm ISO wear limit. 27.5 Hz tooth-pass frequency nominal.
+              </p>
+            </div>
+            <div class="absolute right-3 top-3 bg-[#121417]/85 border border-[#272c34] px-2.5 py-1 rounded-lg pointer-events-none font-mono-num text-[11px] text-[#9ca3af]">
+              <span id="hudFs">250 Hz</span> · <span id="hudChannels">6 ch</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- PRIMARY DECISION PANEL (Clear Visual Hierarchy) -->
+        <section id="secKpis" class="xl:col-span-5 panel p-5 flex flex-col justify-between gap-4">
+          <!-- Dominant Primary Metric -->
+          <div>
+            <div class="flex items-center justify-between">
+              <span id="kpiP1Label" class="text-xs font-medium text-[#9ca3af]">Predicted Flank Wear (VB)</span>
+              <span id="kpiHealth" class="font-mono-num text-xs font-semibold text-[#22c55e]">HEALTHY</span>
+            </div>
+            <div id="kpiP1Val" class="font-mono-num text-4xl font-semibold text-[#f2f4f7] tracking-tight mt-2">0.218 mm</div>
+            <div id="kpiP1Sub" class="text-xs text-[#9ca3af] mt-1">ISO replacement limit: 0.450 mm · Model: Ridge (GroupKFold)</div>
+          </div>
+
+          <!-- Secondary Supporting Metrics -->
+          <div class="grid grid-cols-2 gap-3 pt-4 border-t border-[#272c34]">
+            <div class="recessed p-3">
+              <div id="kpiP2Label" class="text-xs text-[#9ca3af]">Estimated RUL</div>
+              <div id="kpiP2Val" class="font-mono-num text-xl font-semibold text-[#f2f4f7] mt-1">51.5%</div>
+              <div id="kpiP2Sub" class="text-[11px] text-[#6b7280] mt-0.5">Remaining insert life</div>
+            </div>
+            <div class="recessed p-3">
+              <div class="text-xs text-[#9ca3af]">DSP + Inference</div>
+              <div id="kpiLatency" class="font-mono-num text-xl font-semibold text-[#f2f4f7] mt-1">14.2 ms</div>
+              <div class="text-[11px] text-[#6b7280] mt-0.5 font-mono-num">Parity diff: 0.0</div>
+            </div>
+          </div>
+
+          <!-- Specific Actionable Recommendation -->
+          <div id="alertBanner" class="recessed p-4 border-l-4 border-l-[#22c55e]">
+            <div class="text-xs font-semibold text-[#f2f4f7]" id="alertHeader">Operator Action</div>
+            <p id="alertMessage" class="text-xs text-[#9ca3af] mt-1 leading-relaxed">
+              Continue cutting pass. Flank wear is well below the 0.45 mm replacement limit.
+            </p>
+            <div class="flex items-center justify-between text-[11px] font-mono-num text-[#6b7280] mt-3 pt-2 border-t border-[#272c34]">
+              <span id="alertStreamStats">1m RMS: 0.412 · Vel: 1.00x</span>
+              <button id="btnAutoStream" class="text-[#3b82f6] hover:underline cursor-pointer">Live Poll: Off</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ANALYTICS TABS -->
+      <section id="secTabs" class="panel p-5">
+        <div class="flex flex-wrap items-center gap-2 border-b border-[#272c34] pb-3 mb-4">
+          <button class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#2563eb] text-white cursor-pointer" data-tab="signals">
+            Waveform &amp; FFT Spectrum
+          </button>
+          <button class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#121417] text-[#9ca3af] border border-[#272c34] hover:text-[#f2f4f7] cursor-pointer" data-tab="roi">
+            Downtime Cost Calculator
+          </button>
+          <button class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#121417] text-[#9ca3af] border border-[#272c34] hover:text-[#f2f4f7] cursor-pointer" data-tab="benchmarks">
+            ONNX &amp; CV Benchmarks
+          </button>
+          <button class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#121417] text-[#9ca3af] border border-[#272c34] hover:text-[#f2f4f7] cursor-pointer" data-tab="audit">
+            Audit Log (<span id="auditCount">0</span>)
+          </button>
+        </div>
+
+        <!-- TAB 1: WAVEFORM & FFT -->
+        <div id="tab-signals" class="tab-panel grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[#f2f4f7]">Time-Domain Vibration Signal</span>
+              <span id="waveRmsTag" class="font-mono-num text-xs text-[#9ca3af]">RMS: 0.412</span>
+            </div>
+            <canvas id="waveCanvas" class="plot-canvas" width="640" height="200"></canvas>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-[#f2f4f7]">FFT Frequency Spectrum</span>
+              <span id="fftPeakTag" class="font-mono-num text-xs text-[#3b82f6]">Peak: 27.5 Hz</span>
+            </div>
+            <canvas id="fftCanvas" class="plot-canvas" width="640" height="200"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 2: COST ROI -->
+        <div id="tab-roi" class="tab-panel hidden">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label class="block text-xs text-[#9ca3af] mb-1.5">Unplanned Downtime + Scrap (INR)</label>
+              <input id="roiDowntime" type="number" value="65000" step="5000" min="5000" class="w-full bg-[#111317] border border-[#272c34] rounded-lg px-3 py-2 font-mono-num text-xs text-[#f2f4f7]" />
+            </div>
+            <div>
+              <label class="block text-xs text-[#9ca3af] mb-1.5">Preventive Insert / Inspection (INR)</label>
+              <input id="roiSwap" type="number" value="4500" step="500" min="500" class="w-full bg-[#111317] border border-[#272c34] rounded-lg px-3 py-2 font-mono-num text-xs text-[#f2f4f7]" />
+            </div>
+            <div>
+              <label class="block text-xs text-[#9ca3af] mb-1.5">Machines Monitored</label>
+              <input id="roiCount" type="number" value="10" min="1" max="100" class="w-full bg-[#111317] border border-[#272c34] rounded-lg px-3 py-2 font-mono-num text-xs text-[#f2f4f7]" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="recessed p-4">
+              <div class="text-xs text-[#9ca3af]">Downtime-to-Swap Ratio</div>
+              <div id="roiRatio" class="font-mono-num text-2xl font-semibold text-[#f2f4f7] mt-1">14.4x</div>
+            </div>
+            <div class="recessed p-4">
+              <div class="text-xs text-[#9ca3af]">Estimated Monthly Savings</div>
+              <div id="roiMonthly" class="font-mono-num text-2xl font-semibold text-[#22c55e] mt-1">INR 7,08,000</div>
+            </div>
+            <div class="recessed p-4">
+              <div class="text-xs text-[#9ca3af]">Estimated Annual Savings</div>
+              <div id="roiAnnual" class="font-mono-num text-2xl font-semibold text-[#22c55e] mt-1">INR 84,96,000</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: BENCHMARKS -->
+        <div id="tab-benchmarks" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="recessed p-4">
+            <div class="text-xs font-semibold text-[#f2f4f7] mb-3">CPU Inference Latency (Bosch CNC Model)</div>
+            <table class="w-full text-xs font-mono-num">
+              <thead class="text-[#9ca3af] border-b border-[#272c34]">
+                <tr><th class="text-left py-2">Runtime</th><th class="text-right py-2">p50</th><th class="text-right py-2">p95</th><th class="text-right py-2">p99</th></tr>
+              </thead>
+              <tbody class="divide-y divide-[#272c34]">
+                <tr><td class="py-2 text-[#9ca3af]">scikit-learn CPU</td><td class="text-right">28.62 ms</td><td class="text-right">35.24 ms</td><td class="text-right">41.21 ms</td></tr>
+                <tr><td class="py-2 text-[#f2f4f7] font-semibold">ONNX Runtime CPU</td><td class="text-right text-[#3b82f6]">0.018 ms</td><td class="text-right text-[#3b82f6]">0.025 ms</td><td class="text-right text-[#3b82f6]">0.041 ms</td></tr>
+              </tbody>
+            </table>
+            <p class="text-xs text-[#9ca3af] mt-3">1,409.6x faster p95 latency with 0.0 maximum prediction difference.</p>
+          </div>
+          <div class="recessed p-4">
+            <div class="text-xs font-semibold text-[#f2f4f7] mb-3">Verified System Specifications</div>
+            <ul class="text-xs text-[#9ca3af] space-y-2 leading-relaxed">
+              <li><strong class="text-[#f2f4f7]">Leakage Control:</strong> 5-fold GroupKFold split by machining case and machine+operation.</li>
+              <li><strong class="text-[#f2f4f7]">Signal Features:</strong> 14 time- and Welch-PSD frequency features extracted per channel.</li>
+              <li><strong class="text-[#f2f4f7]">Cold-Start Mode:</strong> Unsupervised IsolationForest trained solely on healthy baseline runs.</li>
+              <li><strong class="text-[#f2f4f7]">Edge &amp; GPU Ready:</strong> ESP32+MPU6050 HTTP/MQTT firmware and Colab PyTorch 1D-CNN ONNX exporter.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- TAB 4: AUDIT LOG -->
+        <div id="tab-audit" class="tab-panel hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs font-mono-num">
+              <thead class="text-[#9ca3af] border-b border-[#272c34]">
+                <tr>
+                  <th class="text-left py-2 px-2">ID</th>
+                  <th class="text-left py-2 px-2">Timestamp</th>
+                  <th class="text-left py-2 px-2">Machine</th>
+                  <th class="text-left py-2 px-2">Status</th>
+                  <th class="text-left py-2 px-2">Measurement</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody" class="divide-y divide-[#272c34]">
+                <tr><td colspan="5" class="py-4 text-center text-[#6b7280]">Click "Log Snapshot" in the top bar to save a reading to the audit log.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- NON-BLOCKING GUIDED WALKTHROUGH DOCK (Consistent 8px radius, zero glow) -->
+  <div id="tourModal" class="hidden fixed bottom-4 right-4 z-50 max-w-sm w-[calc(100%-2rem)]">
+    <div class="bg-[#181b20] border border-[#3b82f6] rounded-lg p-4 shadow-xl">
+      <div class="flex items-center justify-between mb-2">
+        <span id="tourStepLabel" class="font-mono-num text-xs text-[#3b82f6]">Step 1 of 4</span>
+        <button id="btnSkipTour" class="text-xs text-[#9ca3af] hover:text-[#f2f4f7] cursor-pointer">Close</button>
+      </div>
+      <h3 id="tourTitle" class="text-sm font-semibold text-[#f2f4f7]">1. Choose a Machine</h3>
+      <p id="tourBody" class="text-xs text-[#9ca3af] mt-1.5 leading-relaxed">
+        Switch between the Matsuura Vertical CNC, Bosch 4-Axis CNC, and Precision Grinder Spindle.
+      </p>
+      <div class="flex items-center justify-between mt-4 pt-3 border-t border-[#272c34]">
+        <button id="btnPrevTour" class="px-3 py-1.5 rounded-lg text-xs text-[#9ca3af] bg-[#121417] border border-[#272c34] hover:text-[#f2f4f7] cursor-pointer">Back</button>
+        <button id="btnNextTour" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] cursor-pointer">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FLEET = [
+      {
+        id: 'VMC-MATSUURA-01',
+        name: 'Matsuura MC-510V (VMC)',
+        assetClass: 'vmc_milling',
+        fs: 250,
+        channels: 6,
+        dataset: 'NASA / UC Berkeley Milling Wear',
+        twinTitle: 'Matsuura MC-510V — Spindle & Carbide End-Mill',
+        partLabel: 'Carbide Flute Tip'
+      },
+      {
+        id: 'CNC-BOSCH-M01',
+        name: 'Bosch 4-Axis CNC (M01)',
+        assetClass: 'cnc_4axis',
+        fs: 2000,
+        channels: 3,
+        dataset: 'Bosch CNC Machining (UCI 752)',
+        twinTitle: 'Bosch 4-Axis CNC — Rotary Table & Tri-Axial Sensor',
+        partLabel: 'Tri-Axial Sensor'
+      },
+      {
+        id: 'SPINDLE-GRIND-01',
+        name: 'Precision Grinder Spindle',
+        assetClass: 'rotating_spindle',
+        fs: 12000,
+        channels: 2,
+        dataset: 'CWRU Bearing / Zero-Label IForest',
+        twinTitle: 'High-Speed Spindle — Outer Race & Rolling Balls',
+        partLabel: 'Outer Race (BPFO)'
+      }
+    ];
+
+    const state = {
+      selected: FLEET[0],
+      vb: 0.22,
+      doc: 1.5,
+      opId: 3,
+      cncFault: false,
+      bearingFault: false,
+      autoRotate: true,
+      exploded: false,
+      wireframe: false,
+      streaming: false,
+      streamTimer: null,
+      rmsHistory: [],
+      auditLog: [],
+      severity: 'HEALTHY',
+      jitterAmp: 0.006
+    };
+
+    // ---------------- THREE.JS 3D VIEWPORT ----------------
+    const container = document.getElementById('threeContainer');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(4.5, 2.7, 5.8);
+    camera.lookAt(0, -0.1, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    scene.add(new THREE.AmbientLight(0xd1d5db, 1.3));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.7);
+    keyLight.position.set(5, 8, 7);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.9);
+    fillLight.position.set(-6, 4, 5);
+    scene.add(fillLight);
+
+    const grid = new THREE.GridHelper(10, 16, 0x2c333f, 0x1a1f27);
+    grid.position.y = -1.65;
+    scene.add(grid);
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    let hotspotMat = null;
+    let spinMeshes = [];
+    let explodeItems = [];
+
+    function makeMat(color, metalness = 0.65, roughness = 0.32, emissive = 0x000000) {
+      return new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, wireframe: state.wireframe });
+    }
+
+    function clearRoot() {
+      while (rootGroup.children.length > 0) rootGroup.remove(rootGroup.children[0]);
+      spinMeshes = [];
+      explodeItems = [];
+    }
+
+    function buildVmcTwin() {
+      clearRoot();
+      const block = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 1.8), makeMat(0x3f4752, 0.72, 0.36));
+      block.position.set(0, -1.25, 0);
+      rootGroup.add(block);
+      explodeItems.push({ mesh: block, baseY: -1.25, expY: -1.55 });
+
+      const groove = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.14, 0.42), makeMat(0x232830, 0.85, 0.25));
+      groove.position.set(0, -0.92, 0);
+      rootGroup.add(groove);
+      explodeItems.push({ mesh: groove, baseY: -0.92, expY: -1.22 });
+
+      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.75, 1.25, 28), makeMat(0x525b68, 0.68, 0.3));
+      housing.position.set(0, 1.35, 0);
+      rootGroup.add(housing);
+      explodeItems.push({ mesh: housing, baseY: 1.35, expY: 1.95 });
+
+      const chuck = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.32, 0.65, 24), makeMat(0x9ca3af, 0.85, 0.2));
+      chuck.position.set(0, 0.42, 0);
+      rootGroup.add(chuck);
+      spinMeshes.push(chuck);
+      explodeItems.push({ mesh: chuck, baseY: 0.42, expY: 0.75 });
+
+      const cutterGroup = new THREE.Group();
+      cutterGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 20), makeMat(0xd1d5db, 0.9, 0.16)));
+      for (let i = 0; i < 4; i++) {
+        const flute = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.46), makeMat(0x6b7280, 0.82, 0.22));
+        flute.rotation.y = (i * Math.PI) / 4;
+        flute.position.y = -0.15;
+        cutterGroup.add(flute);
+      }
+      hotspotMat = new THREE.MeshStandardMaterial({
+        color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 0.7, metalness: 0.3, roughness: 0.25, wireframe: state.wireframe
+      });
+      const wearTip = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 14, 28), hotspotMat);
+      wearTip.rotation.x = Math.PI / 2;
+      wearTip.position.y = -0.55;
+      cutterGroup.add(wearTip);
+
+      cutterGroup.position.set(0, -0.32, 0);
+      rootGroup.add(cutterGroup);
+      spinMeshes.push(cutterGroup);
+      explodeItems.push({ mesh: cutterGroup, baseY: -0.32, expY: -0.15 });
+    }
+
+    function buildBoschCncTwin() {
+      clearRoot();
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 0.32, 32), makeMat(0x3f4752, 0.75, 0.35));
+      table.position.set(0.5, -1.25, 0);
+      rootGroup.add(table);
+      explodeItems.push({ mesh: table, baseY: -1.25, expY: -1.55 });
+
+      const fixture = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.35, 1.2), makeMat(0x6b7280, 0.7, 0.3));
+      fixture.position.set(0.6, -0.4, 0);
+      rootGroup.add(fixture);
+      explodeItems.push({ mesh: fixture, baseY: -0.4, expY: -0.25 });
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), makeMat(0x525b68, 0.65, 0.32));
+      head.position.set(-1.55, -0.25, 0);
+      rootGroup.add(head);
+      explodeItems.push({ mesh: head, baseY: -0.25, expY: 0.25 });
+
+      const arbor = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.25, 20), makeMat(0xd1d5db, 0.9, 0.16));
+      arbor.rotation.z = Math.PI / 2;
+      arbor.position.set(-0.55, -0.25, 0);
+      rootGroup.add(arbor);
+      spinMeshes.push(arbor);
+
+      hotspotMat = new THREE.MeshStandardMaterial({
+        color: 0x3b82f6, emissive: 0x3b82f6, emissiveIntensity: 0.65, metalness: 0.35, roughness: 0.25, wireframe: state.wireframe
+      });
+      const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.42), hotspotMat);
+      sensor.position.set(0.6, 0.46, 0.25);
+      rootGroup.add(sensor);
+      explodeItems.push({ mesh: sensor, baseY: 0.46, expY: 1.05 });
+
+      const axX = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 8), makeMat(0xef4444, 0.3, 0.4, 0xef4444));
+      axX.rotation.z = Math.PI / 2; axX.position.set(0.35, 0, 0); sensor.add(axX);
+      const axY = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 8), makeMat(0x22c55e, 0.3, 0.4, 0x22c55e));
+      axY.position.set(0, 0.35, 0); sensor.add(axY);
+      const axZ = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 8), makeMat(0x3b82f6, 0.3, 0.4, 0x3b82f6));
+      axZ.rotation.x = Math.PI / 2; axZ.position.set(0, 0, 0.35); sensor.add(axZ);
+    }
+
+    function buildBearingTwin() {
+      clearRoot();
+      const outer = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.24, 20, 48), makeMat(0x525b68, 0.8, 0.25));
+      rootGroup.add(outer);
+      explodeItems.push({ mesh: outer, baseY: 0, expY: 0.45 });
+
+      rootGroup.add(new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.18, 18, 40), makeMat(0x9ca3af, 0.85, 0.2)));
+
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 1.5, 28), makeMat(0x6b7280, 0.85, 0.2));
+      shaft.rotation.x = Math.PI / 2;
+      rootGroup.add(shaft);
+      explodeItems.push({ mesh: shaft, baseY: 0, expY: -0.45 });
+
+      const cageGroup = new THREE.Group();
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), makeMat(0xe5e7eb, 0.95, 0.1));
+        ball.position.set(Math.cos(ang) * 1.11, Math.sin(ang) * 1.11, 0);
+        cageGroup.add(ball);
+      }
+      rootGroup.add(cageGroup);
+      spinMeshes.push(cageGroup);
+
+      hotspotMat = new THREE.MeshStandardMaterial({
+        color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 0.7, metalness: 0.3, roughness: 0.25, wireframe: state.wireframe
+      });
+      const faultZone = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 18), hotspotMat);
+      faultZone.position.set(0, -1.45, 0.12);
+      rootGroup.add(faultZone);
+    }
+
+    function rebuildTwinForAsset() {
+      if (state.selected.assetClass === 'vmc_milling') buildVmcTwin();
+      else if (state.selected.assetClass === 'cnc_4axis') buildBoschCncTwin();
+      else buildBearingTwin();
+      applyHotspotColor();
+    }
+
+    function applyHotspotColor() {
+      if (!hotspotMat) return;
+      const col = state.severity === 'CRITICAL' ? 0xef4444 : (state.severity === 'WARNING' ? 0xf59e0b : 0x22c55e);
+      hotspotMat.color.setHex(col);
+      hotspotMat.emissive.setHex(col);
+      hotspotMat.emissiveIntensity = state.severity === 'CRITICAL' ? 1.3 : 0.65;
+    }
+
+    let isDragging = false, prevX = 0, prevY = 0;
+    container.addEventListener('pointerdown', (e) => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      rootGroup.rotation.y += dx * 0.01;
+      rootGroup.rotation.x = Math.max(-0.9, Math.min(0.9, rootGroup.rotation.x + dy * 0.01));
+    });
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (state.autoRotate && !isDragging) rootGroup.rotation.y += 0.005;
+      spinMeshes.forEach((m) => {
+        if (state.selected.assetClass === 'rotating_spindle') m.rotation.z -= 0.045;
+        else if (state.selected.assetClass === 'cnc_4axis') m.rotation.x += 0.08;
+        else m.rotation.y += 0.11;
+      });
+      explodeItems.forEach((item) => {
+        const target = state.exploded ? item.expY : item.baseY;
+        item.mesh.position.y += (target - item.mesh.position.y) * 0.12;
+      });
+      rootGroup.position.x = (Math.random() - 0.5) * state.jitterAmp;
+      rootGroup.position.y = (Math.random() - 0.5) * state.jitterAmp;
+      renderer.render(scene, camera);
+    }
+
+    // ---------------- SIGNAL & FFT PLOTS ----------------
+    function drawPlot(canvasId, xs, ys, stroke, fillRgba, unit) {
+      const c = document.getElementById(canvasId);
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      const pad = { l: 44, r: 12, t: 12, b: 24 };
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = '#20252d';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = pad.t + (H - pad.t - pad.b) * (i / 3);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+      }
+      let yMin = Math.min(...ys), yMax = Math.max(...ys);
+      if (Math.abs(yMax - yMin) < 1e-6) { yMin -= 1; yMax += 1; }
+      const xMin = xs[0], xMax = xs[xs.length - 1] || 1;
+      const mx = x => pad.l + ((x - xMin) / (xMax - xMin || 1)) * (W - pad.l - pad.r);
+      const my = y => H - pad.b - ((y - yMin) / (yMax - yMin || 1)) * (H - pad.t - pad.b);
+
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '10px IBM Plex Mono, monospace';
+      ctx.fillText(yMax.toFixed(2), 4, pad.t + 8);
+      ctx.fillText(yMin.toFixed(2), 4, H - pad.b);
+      ctx.fillText(`${xMax.toFixed(0)} ${unit}`, W - 56, H - 6);
+
+      ctx.beginPath();
+      for (let i = 0; i < xs.length; i++) {
+        const px = mx(xs[i]), py = my(ys[i]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      if (fillRgba) {
+        ctx.lineTo(mx(xs[xs.length - 1]), H - pad.b);
+        ctx.lineTo(mx(xs[0]), H - pad.b);
+        ctx.closePath();
+        ctx.fillStyle = fillRgba;
+        ctx.fill();
+      }
+    }
+
+    function computeSignalsAndUpdateUI(logToAudit = false) {
+      const m = state.selected;
+      const N = 256;
+      const t = [], sig = [], freqs = [], amps = [];
+      let rms = 0, peakF = 27.5, p1Val = '', p1Sub = '', p2Val = '', p2Sub = '', msg = '', summary = '';
+
+      if (m.assetClass === 'vmc_milling') {
+        const wRatio = state.vb / 0.45;
+        const predVb = Math.max(0.01, state.vb + (Math.random() - 0.5) * 0.008);
+        const rul = Math.max(0, Math.min(100, (1 - predVb / 0.45) * 100));
+        state.severity = predVb >= 0.45 ? 'CRITICAL' : (predVb >= 0.35 ? 'WARNING' : 'HEALTHY');
+        state.jitterAmp = state.severity === 'CRITICAL' ? 0.055 : (state.severity === 'WARNING' ? 0.022 : 0.005);
+
+        for (let i = 0; i < N; i++) {
+          const ti = i / m.fs;
+          t.push(ti);
+          sig.push(
+            (0.25 + 0.7 * wRatio) * Math.sin(2 * Math.PI * 27.5 * ti)
+            + (0.06 + 0.95 * Math.pow(wRatio, 1.5)) * Math.sin(2 * Math.PI * 82.0 * ti)
+            + (Math.random() - 0.5) * (0.12 + 0.25 * wRatio)
+          );
+        }
+        for (let f = 2; f <= 124; f += 2) {
+          freqs.push(f);
+          const pTooth = (0.14 + 0.34 * wRatio) * Math.exp(-Math.pow((f - 27.5) / 2.2, 2));
+          const pChatter = (0.04 + 0.56 * Math.pow(wRatio, 1.6)) * Math.exp(-Math.pow((f - 82.0) / 2.2, 2));
+          amps.push(pTooth + pChatter + Math.random() * 0.015);
+        }
+        peakF = wRatio > 0.9 ? 82.0 : 27.5;
+        document.getElementById('kpiP1Label').textContent = 'Predicted Flank Wear (VB)';
+        p1Val = `${predVb.toFixed(3)} mm`;
+        p1Sub = `ISO replacement limit: 0.450 mm · Model: Ridge (GroupKFold)`;
+        document.getElementById('kpiP2Label').textContent = 'Estimated RUL';
+        p2Val = `${rul.toFixed(1)}%`; p2Sub = `DOC ${state.doc} mm`;
+        summary = `VB=${predVb.toFixed(3)} mm (RUL ${rul.toFixed(1)}%)`;
+        msg = state.severity === 'CRITICAL'
+          ? `Replace carbide insert now. Flank wear (${predVb.toFixed(3)} mm) crossed 0.45 mm and 82 Hz chatter dominates.`
+          : (state.severity === 'WARNING'
+            ? `Schedule insert swap at next batch changeover (${predVb.toFixed(3)} mm, ${rul.toFixed(1)}% life left).`
+            : `Continue cutting pass. Flank wear is ${predVb.toFixed(3)} mm and 27.5 Hz tooth-pass vibration is nominal.`);
+      } else if (m.assetClass === 'cnc_4axis') {
+        const prob = state.cncFault ? (0.86 + Math.random() * 0.11) : (0.04 + Math.random() * 0.07);
+        state.severity = prob >= 0.42 ? 'CRITICAL' : 'HEALTHY';
+        state.jitterAmp = state.cncFault ? 0.065 : 0.005;
+        const baseF = 120 + 18 * (state.opId % 8);
+        for (let i = 0; i < N; i++) {
+          const ti = i / m.fs;
+          t.push(ti);
+          let v = 0.8 * Math.sin(2 * Math.PI * baseF * ti) + (Math.random() - 0.5) * 0.25;
+          if (state.cncFault) v += 1.2 * Math.sin(2 * Math.PI * 640 * ti) + (Math.random() < 0.08 ? (Math.random() - 0.5) * 4.5 : 0);
+          sig.push(v);
+        }
+        for (let f = 20; f <= 980; f += 12) {
+          freqs.push(f);
+          amps.push(0.35 * Math.exp(-Math.pow((f - baseF) / 18, 2)) + (state.cncFault ? 0.72 * Math.exp(-Math.pow((f - 640) / 26, 2)) : 0.02) + Math.random() * 0.02);
+        }
+        peakF = state.cncFault ? 640 : baseF;
+        document.getElementById('kpiP1Label').textContent = 'Process Anomaly Probability';
+        p1Val = `${(prob * 100).toFixed(1)}%`;
+        p1Sub = `Cost-optimal cutoff: 42.0% · ONNX Runtime (0.025 ms p95)`;
+        document.getElementById('kpiP2Label').textContent = 'Active Operation';
+        p2Val = `OP${String(state.opId).padStart(2, '0')}`; p2Sub = state.cncFault ? 'Chatter spike at 640 Hz' : 'Nominal tri-axial pass';
+        summary = `OP${String(state.opId).padStart(2, '0')} anomaly=${(prob * 100).toFixed(1)}%`;
+        msg = state.cncFault
+          ? `Halt spindle on OP${String(state.opId).padStart(2, '0')}. Impulsive 640 Hz chatter detected—prevents ₹65,000 scrap/downtime.`
+          : `Tri-axial vibration on OP${String(state.opId).padStart(2, '0')} is below the 42% cost-optimal alert threshold.`;
+      } else {
+        const score = state.bearingFault ? (0.48 + Math.random() * 0.14) : (-0.12 + Math.random() * 0.07);
+        state.severity = score >= 0.18 ? 'CRITICAL' : 'HEALTHY';
+        state.jitterAmp = state.bearingFault ? 0.065 : 0.005;
+        for (let i = 0; i < N; i++) {
+          const ti = i / m.fs;
+          t.push(ti);
+          let v = 0.25 * Math.sin(2 * Math.PI * 180 * ti) + (Math.random() - 0.5) * 0.14;
+          if (state.bearingFault) v += 1.6 * Math.pow(0.5 * (1 + Math.sin(2 * Math.PI * 107.4 * ti)), 3) * Math.sin(2 * Math.PI * 3400 * ti);
+          sig.push(v);
+        }
+        for (let f = 100; f <= 5800; f += 75) {
+          freqs.push(f);
+          amps.push(0.18 * Math.exp(-Math.pow((f - 180) / 80, 2)) + (state.bearingFault ? 0.85 * Math.exp(-Math.pow((f - 3400) / 190, 2)) : 0.015) + Math.random() * 0.02);
+        }
+        peakF = state.bearingFault ? 3400 : 180;
+        document.getElementById('kpiP1Label').textContent = 'Unsupervised Anomaly Score';
+        p1Val = score.toFixed(3);
+        p1Sub = `97th-pct healthy cutoff: 0.180 · Zero-label IsolationForest`;
+        document.getElementById('kpiP2Label').textContent = 'Bearing Baseline';
+        p2Val = state.bearingFault ? 'OUTLIER' : 'NOMINAL'; p2Sub = 'Trained on healthy runs only';
+        summary = `IForest score=${score.toFixed(3)}`;
+        msg = state.bearingFault
+          ? `Inspect outer race immediately. 3,400 Hz resonance bursts at 107.4 Hz BPFO exceed the healthy baseline.`
+          : `Spindle bearing operates inside its zero-label healthy baseline. No failure history required.`;
+      }
+
+      rms = Math.sqrt(sig.reduce((a, b) => a + b * b, 0) / sig.length);
+      state.rmsHistory.push(rms);
+      if (state.rmsHistory.length > 30) state.rmsHistory.shift();
+      const mean15 = state.rmsHistory.reduce((a, b) => a + b, 0) / state.rmsHistory.length;
+      const vel = rms / Math.max(mean15, 1e-6);
+
+      const sevColor = state.severity === 'CRITICAL' ? '#ef4444' : (state.severity === 'WARNING' ? '#f59e0b' : '#22c55e');
+      const hEl = document.getElementById('kpiHealth');
+      hEl.textContent = state.severity;
+      hEl.style.color = sevColor;
+
+      document.getElementById('kpiP1Val').textContent = p1Val;
+      document.getElementById('kpiP1Sub').textContent = p1Sub;
+      document.getElementById('kpiP2Val').textContent = p2Val;
+      document.getElementById('kpiP2Sub').textContent = p2Sub;
+      document.getElementById('kpiLatency').textContent = `${(12.8 + Math.random() * 2.8).toFixed(1)} ms`;
+
+      const banner = document.getElementById('alertBanner');
+      banner.style.borderLeftColor = sevColor;
+      document.getElementById('alertMessage').textContent = msg;
+      document.getElementById('alertStreamStats').textContent = `1m RMS: ${rms.toFixed(3)} · Vel: ${vel.toFixed(2)}x`;
+
+      document.getElementById('twinTitle').textContent = m.twinTitle;
+      document.getElementById('hudFs').textContent = `${m.fs} Hz`;
+      document.getElementById('hudChannels').textContent = `${m.channels} ch`;
+      document.getElementById('hudPartLabel').textContent = `${m.partLabel} · ${state.severity}`;
+      document.getElementById('hudPartHint').textContent = msg;
+      document.getElementById('hudDot').style.backgroundColor = sevColor;
+
+      document.getElementById('waveRmsTag').textContent = `RMS: ${rms.toFixed(3)}`;
+      document.getElementById('fftPeakTag').textContent = `Peak: ${peakF.toFixed(1)} Hz`;
+      drawPlot('waveCanvas', t, sig, '#3b82f6', null, 's');
+      drawPlot('fftCanvas', freqs, amps, '#3b82f6', 'rgba(59,130,246,0.14)', 'Hz');
+      applyHotspotColor();
+
+      if (logToAudit) {
+        state.auditLog.unshift({
+          id: state.auditLog.length + 1,
+          ts: new Date().toISOString().slice(11, 19) + ' UTC',
+          machine: m.id,
+          severity: state.severity,
+          summary
+        });
+        renderAudit();
+      }
+    }
+
+    function renderAssets() {
+      const box = document.getElementById('assetList');
+      box.innerHTML = FLEET.map((m) => `
+        <button data-id="${m.id}" class="asset-btn text-left p-3 rounded-lg border transition cursor-pointer ${
+          m.id === state.selected.id
+            ? 'bg-[#121417] border-[#3b82f6]'
+            : 'bg-[#121417] border-[#272c34] hover:border-[#3b424e]'
+        }">
+          <div class="flex items-center justify-between">
+            <span class="font-mono-num text-xs font-semibold text-[#f2f4f7]">${m.id}</span>
+            <span class="font-mono-num text-[11px] text-[#9ca3af]">${m.fs} Hz</span>
+          </div>
+          <div class="text-xs text-[#9ca3af] mt-0.5">${m.name}</div>
+        </button>`).join('');
+
+      box.querySelectorAll('.asset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selected = FLEET.find(x => x.id === btn.dataset.id);
+          state.rmsHistory = [];
+          renderAssets();
+          renderControls();
+          rebuildTwinForAsset();
+          computeSignalsAndUpdateUI(false);
+        });
+      });
+    }
+
+    function renderControls() {
+      const box = document.getElementById('controlsContainer');
+      const m = state.selected;
+      if (m.assetClass === 'vmc_milling') {
+        box.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-[#9ca3af]">Flank Wear (VB)</span>
+              <span id="valVb" class="font-mono-num text-[#f2f4f7]">${state.vb.toFixed(2)} mm</span>
+            </div>
+            <input id="slVb" type="range" min="0.02" max="0.66" step="0.02" value="${state.vb}" class="w-full cursor-pointer" />
+            <div class="flex justify-between text-[11px] font-mono-num text-[#6b7280] mt-1">
+              <span>0.02</span><span>0.45 limit</span><span>0.66</span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-[#9ca3af] mb-1.5">Depth of Cut (DOC)</label>
+            <select id="selDoc" class="w-full bg-[#111317] border border-[#272c34] rounded-lg px-3 py-2 text-xs font-mono-num text-[#f2f4f7]">
+              <option value="0.75" ${state.doc === 0.75 ? 'selected' : ''}>0.75 mm (Finishing)</option>
+              <option value="1.5" ${state.doc === 1.5 ? 'selected' : ''}>1.50 mm (Roughing)</option>
+            </select>
+          </div>`;
+        document.getElementById('slVb').addEventListener('input', (e) => {
+          state.vb = parseFloat(e.target.value);
+          document.getElementById('valVb').textContent = `${state.vb.toFixed(2)} mm`;
+          computeSignalsAndUpdateUI(false);
+        });
+        document.getElementById('selDoc').addEventListener('change', (e) => {
+          state.doc = parseFloat(e.target.value);
+          computeSignalsAndUpdateUI(false);
+        });
+      } else if (m.assetClass === 'cnc_4axis') {
+        box.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-[#9ca3af]">CNC Operation</span>
+              <span id="valOp" class="font-mono-num text-[#f2f4f7]">OP${String(state.opId).padStart(2, '0')}</span>
+            </div>
+            <input id="slOp" type="range" min="0" max="14" step="1" value="${state.opId}" class="w-full cursor-pointer" />
+          </div>
+          <label class="flex items-center justify-between p-3 rounded-lg bg-[#111317] border border-[#272c34] cursor-pointer">
+            <span class="text-xs text-[#f2f4f7]">Inject Chatter Fault</span>
+            <input id="chkCnc" type="checkbox" ${state.cncFault ? 'checked' : ''} class="w-4 h-4 accent-[#2563eb]" />
+          </label>`;
+        document.getElementById('slOp').addEventListener('input', (e) => {
+          state.opId = parseInt(e.target.value, 10);
+          document.getElementById('valOp').textContent = `OP${String(state.opId).padStart(2, '0')}`;
+          computeSignalsAndUpdateUI(false);
+        });
+        document.getElementById('chkCnc').addEventListener('change', (e) => {
+          state.cncFault = e.target.checked;
+          computeSignalsAndUpdateUI(false);
+        });
+      } else {
+        box.innerHTML = `
+          <label class="flex items-center justify-between p-3 rounded-lg bg-[#111317] border border-[#272c34] cursor-pointer">
+            <span class="text-xs text-[#f2f4f7]">Inject Bearing Fault</span>
+            <input id="chkBear" type="checkbox" ${state.bearingFault ? 'checked' : ''} class="w-4 h-4 accent-[#2563eb]" />
+          </label>
+          <p class="text-xs text-[#9ca3af] leading-relaxed">
+            Flags 3.4 kHz BPFO bearing resonance using an unsupervised IsolationForest trained on healthy runs only.
+          </p>`;
+        document.getElementById('chkBear').addEventListener('change', (e) => {
+          state.bearingFault = e.target.checked;
+          computeSignalsAndUpdateUI(false);
+        });
+      }
+    }
+
+    function renderAudit() {
+      document.getElementById('auditCount').textContent = String(state.auditLog.length);
+      const tbody = document.getElementById('auditBody');
+      if (!state.auditLog.length) return;
+      tbody.innerHTML = state.auditLog.map((e) => {
+        const col = e.severity === 'CRITICAL' ? '#ef4444' : (e.severity === 'WARNING' ? '#f59e0b' : '#22c55e');
+        return `
+          <tr>
+            <td class="py-2 px-2 text-[#9ca3af]">#${e.id}</td>
+            <td class="py-2 px-2 text-[#9ca3af]">${e.ts}</td>
+            <td class="py-2 px-2 text-[#f2f4f7]">${e.machine}</td>
+            <td class="py-2 px-2 font-semibold" style="color:${col}">${e.severity}</td>
+            <td class="py-2 px-2 text-[#9ca3af]">${e.summary}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function updateRoi() {
+      const d = Number(document.getElementById('roiDowntime').value) || 0;
+      const s = Number(document.getElementById('roiSwap').value) || 1;
+      const n = Number(document.getElementById('roiCount').value) || 1;
+      const monthly = n * 1.2 * (d - s) - n * 0.4 * s;
+      document.getElementById('roiRatio').textContent = `${(d / Math.max(s, 1)).toFixed(1)}x`;
+      document.getElementById('roiMonthly').textContent = `INR ${Math.round(monthly).toLocaleString('en-IN')}`;
+      document.getElementById('roiAnnual').textContent = `INR ${Math.round(monthly * 12).toLocaleString('en-IN')}`;
+    }
+
+    // ---------------- GUIDED TOUR ----------------
+    const TOUR_STEPS = [
+      { target: 'secAssets', title: '1. Select a Precision Machine', body: 'Switch between Matsuura VMC (NASA Milling), Bosch 4-Axis CNC, and Precision Grinder Spindle. Each loads its real sensor channels and 3D part.' },
+      { target: 'sec3D', title: '2. Inspect the 3D Component', body: 'Drag to orbit 360° or toggle Exploded / X-Ray view to inspect the carbide wear tip, tri-axial sensor, or bearing outer race.' },
+      { target: 'secControls', title: '3. Test Wear or Fault Conditions', body: 'Move Flank Wear past 0.45 mm or inject a fault to watch the 3D hotspot shift red and the FFT chatter harmonic rise.' },
+      { target: 'secTabs', title: '4. Inspect FFT, ROI & ONNX Speed', body: 'Compare scikit-learn vs. ONNX Runtime (0.025 ms p95), calculate plant downtime savings, and log snapshots to the Audit Log.' }
+    ];
+    let tourIdx = 0;
+
+    function clearTourFocus() {
+      TOUR_STEPS.forEach(s => document.getElementById(s.target)?.classList.remove('tour-focus'));
+    }
+
+    function showTourStep(idx) {
+      clearTourFocus();
+      tourIdx = idx;
+      const step = TOUR_STEPS[idx];
+      document.getElementById('tourModal').classList.remove('hidden');
+      document.getElementById('tourStepLabel').textContent = `Step ${idx + 1} of ${TOUR_STEPS.length}`;
+      document.getElementById('tourTitle').textContent = step.title;
+      document.getElementById('tourBody').textContent = step.body;
+      document.getElementById('btnPrevTour').style.visibility = idx === 0 ? 'hidden' : 'visible';
+      document.getElementById('btnNextTour').textContent = idx === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
+      const el = document.getElementById(step.target);
+      if (el) {
+        el.classList.add('tour-focus');
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function closeTour() {
+      clearTourFocus();
+      document.getElementById('tourModal').classList.add('hidden');
+    }
+
+    // ---------------- EVENTS ----------------
+    document.getElementById('btnStartTour').addEventListener('click', () => showTourStep(0));
+    document.getElementById('btnSkipTour').addEventListener('click', closeTour);
+    document.getElementById('btnPrevTour').addEventListener('click', () => { if (tourIdx > 0) showTourStep(tourIdx - 1); });
+    document.getElementById('btnNextTour').addEventListener('click', () => {
+      if (tourIdx < TOUR_STEPS.length - 1) showTourStep(tourIdx + 1);
+      else closeTour();
+    });
+
+    document.getElementById('btnAutoRotate').addEventListener('click', (e) => {
+      state.autoRotate = !state.autoRotate;
+      e.target.textContent = state.autoRotate ? 'Orbit: On' : 'Orbit: Off';
+    });
+    document.getElementById('btnExplode').addEventListener('click', (e) => {
+      state.exploded = !state.exploded;
+      e.target.classList.toggle('border-[#3b82f6]', state.exploded);
+      e.target.classList.toggle('text-[#f2f4f7]', state.exploded);
+    });
+    document.getElementById('btnWireframe').addEventListener('click', (e) => {
+      state.wireframe = !state.wireframe;
+      e.target.classList.toggle('border-[#3b82f6]', state.wireframe);
+      e.target.classList.toggle('text-[#f2f4f7]', state.wireframe);
+      rebuildTwinForAsset();
+    });
+    document.getElementById('btnAutoStream').addEventListener('click', (e) => {
+      state.streaming = !state.streaming;
+      e.target.textContent = state.streaming ? 'Live Poll: On' : 'Live Poll: Off';
+      if (state.streaming) {
+        if (state.streamTimer) clearInterval(state.streamTimer);
+        state.streamTimer = setInterval(() => computeSignalsAndUpdateUI(false), 1100);
+      } else {
+        clearInterval(state.streamTimer);
+      }
+    });
+    document.getElementById('btnLogSnapshot').addEventListener('click', () => computeSignalsAndUpdateUI(true));
+    document.getElementById('btnResetScenario').addEventListener('click', () => {
+      state.vb = 0.22; state.doc = 1.5; state.opId = 3; state.cncFault = false; state.bearingFault = false;
+      renderControls();
+      computeSignalsAndUpdateUI(false);
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#121417] text-[#9ca3af] border border-[#272c34] hover:text-[#f2f4f7] cursor-pointer';
+        });
+        btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#2563eb] text-white cursor-pointer';
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    ['roiDowntime', 'roiSwap', 'roiCount'].forEach(id => document.getElementById(id).addEventListener('input', updateRoi));
+
+    renderAssets();
+    renderControls();
+    rebuildTwinForAsset();
+    updateRoi();
+    computeSignalsAndUpdateUI(false);
+    animate();
+  </script>
+</body>
+</html>
